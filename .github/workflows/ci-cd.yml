@@ -36,7 +36,7 @@ jobs:
       - name: Lint Frontend
         run: |
           cd frontend
-          npm ci
+          npm install
           npm run build
 
   build-scan-push:
