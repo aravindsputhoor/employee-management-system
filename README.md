@@ -55,3 +55,4 @@ docker exec -it ems-backend python -c "import MySQLdb; print('MySQL Connected Su
 # Denied: Frontend -> MySQL
 docker exec -it ems-frontend nc -zv mysql 3306
 ```
+
