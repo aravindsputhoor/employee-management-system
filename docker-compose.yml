@@ -1,0 +1,87 @@
+version: "3.8"
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: ems-mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-supersecretrootpass}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-ems_db}
+      MYSQL_USER: ${MYSQL_USER:-ems_user}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-ems_secure_password}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - db-network
+    expose:
+      - "3306"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mysqladmin ping -h 127.0.0.1 -u root -p$${MYSQL_ROOT_PASSWORD} || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ems-backend
+    restart: always
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-django-insecure-ems-super-secret-key-replace-in-prod-2026}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-0}
+      DB_NAME: ${MYSQL_DATABASE:-ems_db}
+      DB_USER: ${MYSQL_USER:-ems_user}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-ems_secure_password}
+      DB_HOST: mysql
+      DB_PORT: "3306"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - db-network
+      - app-network
+    expose:
+      - "8000"
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ems-frontend
+    restart: always
+    networks:
+      - app-network
+    expose:
+      - "8080"
+
+  nginx:
+    image: nginx:alpine
+    container_name: ems-nginx
+    restart: always
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - backend
+      - frontend
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
+  db-network:
+    driver: bridge
+
+volumes:
+  mysql_data:
+    driver: local
